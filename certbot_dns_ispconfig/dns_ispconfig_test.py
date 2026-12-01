@@ -112,15 +112,45 @@ class ISPConfigClientTest(unittest.TestCase):
         )
 
     def test_add_txt_record(self):
+        def check_add_payload(request):
+            payload = json.loads(request.text)
+            return (
+                payload.get("update_serial") is True
+                and "update_serial" not in payload.get("params", {})
+            )
+
         self._register_response("login", response="FAKE_SESSION")
         self._register_response("dns_zone_get_id", response=23)
-        self._register_response("dns_txt_add", response=99)
+        self._register_response(
+            "dns_txt_add", response=99, additional_matcher=check_add_payload
+        )
         self._register_response(
             "dns_zone_get", response={"zone_id": 102, "server_id": 1}
         )
         self._register_response("dns_rr_get_all_by_zone", response=[])
         self.client.add_txt_record(
             DOMAIN, self.record_name, self.record_content, self.record_ttl
+        )
+
+    def test_update_txt_record(self):
+        def check_update_payload(request):
+            payload = json.loads(request.text)
+            return (
+                payload.get("primary_id") == 55
+                and payload.get("update_serial") is True
+                and "update_serial" not in payload.get("params", {})
+            )
+
+        self._register_response("login", response="FAKE_SESSION")
+        self._register_response(
+            "dns_txt_update", response=1, additional_matcher=check_update_payload
+        )
+        self._register_response(
+            "dns_zone_get", response={"zone_id": 102, "server_id": 1}
+        )
+        self.client._login()
+        self.client._update_txt_record(
+            23, 55, "_acme-challenge", self.record_content, self.record_ttl
         )
 
     def test_add_txt_record_fail_to_find_domain(self):
@@ -139,12 +169,28 @@ class ISPConfigClientTest(unittest.TestCase):
             )
 
     def test_del_txt_record(self):
+        def check_del_payload(request):
+            payload = json.loads(request.text)
+            return payload.get("primary_id") == 55 and payload.get("update_serial") is True
+
         self._register_response("login", response="FAKE_SESSION")
         self._register_response("dns_zone_get_id", response=23)
-        self._register_response("dns_rr_get_all_by_zone", response=[])
-        self._register_response("dns_txt_delete", response="")
+        self._register_response(
+            "dns_rr_get_all_by_zone",
+            response=[
+                {
+                    "id": 55,
+                    "type": "TXT",
+                    "name": "_acme-challenge",
+                    "data": self.record_content,
+                }
+            ],
+        )
+        self._register_response(
+            "dns_txt_delete", response="", additional_matcher=check_del_payload
+        )
         self.client.del_txt_record(
-            DOMAIN, self.record_name, self.record_content, self.record_ttl
+            DOMAIN, "_acme-challenge." + DOMAIN, self.record_content, self.record_ttl
         )
 
     def test_del_txt_record_fail_to_find_domain(self):
