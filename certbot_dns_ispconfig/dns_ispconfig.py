@@ -188,6 +188,7 @@ class _ISPConfigClient(object):
         data = {
             "client_id": None,
             "rr_type": "TXT",
+            "update_serial": True,
             "params": {
                 "server_id": server_id,
                 "name": record_name,
@@ -196,7 +197,6 @@ class _ISPConfigClient(object):
                 "data": record_content,
                 "zone": zone_id,
                 "ttl": record_ttl,
-                "update_serial": True,
                 "stamp": time.strftime('%Y-%m-%d %H:%M:%S'),
             },
         }
@@ -216,7 +216,7 @@ class _ISPConfigClient(object):
         self._api_request("dns_txt_update", data)
 
     def _delete_txt_record(self, primary_id):
-        data = {"primary_id": primary_id}
+        data = {"primary_id": primary_id, "update_serial": True}
         logger.debug("delete with data: %s", data)
         self._api_request("dns_txt_delete", data)
 
